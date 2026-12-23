@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -35,7 +36,7 @@ class EsquemaCitasTest {
 
     @BeforeEach
     void datosBase() {
-        jdbc.execute("TRUNCATE sede, usuario, paciente RESTART IDENTITY CASCADE");
+        LimpiezaBd.limpiar(jdbc);
         sedeMiraflores = id("INSERT INTO sede (nombre, direccion, distrito) VALUES ('Paradise Miraflores', 'Av. Larco 100', 'Miraflores') RETURNING id");
         sedeSurco = id("INSERT INTO sede (nombre, direccion, distrito) VALUES ('Paradise Surco', 'Av. Primavera 200', 'Santiago de Surco') RETURNING id");
         consultorio1 = id("INSERT INTO consultorio (sede_id, nombre) VALUES (?, 'Consultorio 1') RETURNING id", sedeMiraflores);
@@ -100,7 +101,8 @@ class EsquemaCitasTest {
                 try {
                     cita(odontologoA, sedeMiraflores, consultorio1, "10:00", "10:30");
                     return true;
-                } catch (DataIntegrityViolationException e) {
+                } catch (DataIntegrityViolationException | PessimisticLockingFailureException e) {
+                    // pierde por la restricción EXCLUDE o porque PostgreSQL cortó un deadlock entre dos reservas
                     return false;
                 }
             };

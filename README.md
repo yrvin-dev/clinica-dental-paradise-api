@@ -11,10 +11,26 @@ Java 21 · Spring Boot 4 · Spring Security · Spring Data JPA · PostgreSQL 17 
 ## Decisiones clave
 
 - **Sin citas duplicadas, garantizado por la base de datos.** Dos restricciones `EXCLUDE USING gist` sobre rangos de tiempo (`tstzrange`) impiden que un odontólogo o un consultorio tengan dos citas que se crucen, aunque dos personas reserven en el mismo instante. Un test lanza 8 reservas simultáneas y comprueba que solo una gana.
+- **Reservas simultáneas.** Con dos restricciones EXCLUDE en la misma tabla, dos reservas idénticas que llegan a la vez pueden bloquearse entre sí; PostgreSQL detecta el *deadlock* y cancela una. Solo pasa cuando las dos chocan, así que la API también lo responde como **409** ("Ese horario acaba de ser reservado por otra persona").
 - **Varias sedes.** El paciente es uno solo para toda la clínica; horarios, citas, presupuestos y pagos pertenecen a una sede, y la base de datos exige que el consultorio sea de la sede de la cita.
 - **Datos de salud protegidos.** Alergias, antecedentes y notas clínicas se guardan cifrados, y hay una tabla de auditoría de accesos.
 - **Nada se borra.** Las citas se cancelan y los registros se desactivan, para no perder la historia clínica.
 - **El esquema lo manda Flyway** (`src/main/resources/db/migration`); Hibernate solo lo valida.
+
+## Endpoints
+
+Documentación interactiva en `/swagger-ui.html` con la app en marcha. Los errores siguen el formato RFC 9457 (`application/problem+json`) con mensajes en español.
+
+| Recurso | Endpoints |
+|---|---|
+| Sedes y consultorios | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}`, `GET/POST /api/sedes/{id}/consultorios` |
+| Odontólogos | `GET/POST /api/odontologos` (crea también su usuario, contraseña con BCrypt) |
+| Pacientes | `GET /api/pacientes?q=` (paginado, por documento o nombre), `POST`, `GET/PUT/DELETE /api/pacientes/{id}` |
+| Citas | `GET /api/citas?sedeId=&fecha=` (agenda del día), `POST /api/citas` (409 si el horario está ocupado), `PATCH /api/citas/{id}/horario`, `PATCH /api/citas/{id}/estado` |
+
+"Eliminar" desactiva el registro. Las citas solo pasan por estados permitidos (PROGRAMADA → CONFIRMADA → ATENDIDA, o CANCELADA / NO_ASISTIO, que son finales).
+
+> **Estado:** la API está abierta mientras se construye; la siguiente etapa agrega login con JWT y permisos por rol y por sede.
 
 ## Ejecutar en local
 
