@@ -8,6 +8,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
+
+import pe.paradise.clinica.auth.CredencialesInvalidasException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,11 +28,22 @@ public class ManejadorErrores {
             "consultorio_sede_id_nombre_key", "Esa sede ya tiene un consultorio con ese nombre.",
             "usuario_email_key", "Ya existe un usuario con ese correo.",
             "odontologo_cop_key", "Ya existe un odontólogo con ese número COP.",
-            "cita_consultorio_id_sede_id_fkey", "El consultorio no pertenece a la sede indicada.");
+            "cita_consultorio_id_sede_id_fkey", "El consultorio no pertenece a la sede indicada.",
+            "usuario_sede_sede_id_fkey", "Alguna de las sedes indicadas no existe.");
 
     @ExceptionHandler(NoEncontradoException.class)
     ProblemDetail noEncontrado(NoEncontradoException e) {
         return problema(HttpStatus.NOT_FOUND, "No encontrado", e.getMessage());
+    }
+
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    ProblemDetail credenciales(CredencialesInvalidasException e) {
+        return problema(HttpStatus.UNAUTHORIZED, "No autorizado", e.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail accesoDenegado(AccessDeniedException e) {
+        return problema(HttpStatus.FORBIDDEN, "Acceso denegado", e.getMessage());
     }
 
     @ExceptionHandler(ReglaNegocioException.class)

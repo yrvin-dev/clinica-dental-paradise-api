@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +44,7 @@ public class CitaService {
     }
 
     public CitaResponse crear(CitaRequest r) {
+        usuario.exigirSede(r.sedeId());
         pacientes.activo(r.pacienteId());
         odontologos.buscar(r.odontologoId());
         sedes.consultorioActivoDeSede(r.consultorioId(), r.sedeId());
@@ -55,6 +57,7 @@ public class CitaService {
 
     public CitaResponse reprogramar(long id, ReprogramarRequest r) {
         CitaResponse actual = obtener(id);
+        usuario.exigirSede(actual.sedeId());
         if (actual.estado().esFinal()) throw new ReglaNegocioException("No se puede reprogramar una cita " + actual.estado() + ".");
         OffsetDateTime inicio = enFuturo(r.inicio());
         citas.cambiarHorario(id, inicio, inicio.plusMinutes(r.duracionMinutos()));
@@ -63,6 +66,10 @@ public class CitaService {
 
     public CitaResponse cambiarEstado(long id, EstadoCita nuevo) {
         CitaResponse actual = obtener(id);
+        // el odontólogo solo registra cómo terminó su propia cita; recepción y admin hacen el resto
+        if (usuario.esOdontologo() && nuevo != EstadoCita.ATENDIDA && nuevo != EstadoCita.NO_ASISTIO) {
+            throw new AccessDeniedException("Como odontólogo solo puedes marcar una cita como ATENDIDA o NO_ASISTIO.");
+        }
         if (!actual.estado().puedePasarA(nuevo)) {
             throw new ReglaNegocioException("Una cita " + actual.estado() + " no puede pasar a " + nuevo + ".");
         }
@@ -70,15 +77,27 @@ public class CitaService {
         return obtener(id);
     }
 
+    /** Una cita solo la ve el admin, la recepción de su sede o el odontólogo que la atiende. */
     @Transactional(readOnly = true)
     public CitaResponse obtener(long id) {
-        return citas.buscar(id).orElseThrow(() -> new NoEncontradoException("No existe la cita " + id + "."));
+        CitaResponse cita = citas.buscar(id).orElseThrow(() -> new NoEncontradoException("No existe la cita " + id + "."));
+        if (usuario.esOdontologo()) {
+            if (cita.odontologoId() != usuario.odontologoId()) throw new AccessDeniedException("Esa cita no es tuya.");
+        } else {
+            usuario.exigirSede(cita.sedeId());
+        }
+        return cita;
     }
 
     /** Agenda de un día en una sede (día según la hora de la clínica). */
     @Transactional(readOnly = true)
     public List<CitaResponse> agenda(long sedeId, LocalDate fecha, Long odontologoId) {
         sedes.obtener(sedeId);
+        if (usuario.esOdontologo()) {
+            odontologoId = usuario.odontologoId();   // el odontólogo solo ve su propia agenda, en cualquier sede
+        } else {
+            usuario.exigirSede(sedeId);
+        }
         OffsetDateTime desde = fecha.atStartOfDay(zona).toOffsetDateTime();
         return citas.agenda(sedeId, odontologoId, desde, fecha.plusDays(1).atStartOfDay(zona).toOffsetDateTime());
     }

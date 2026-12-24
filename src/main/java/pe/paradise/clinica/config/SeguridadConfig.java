@@ -1,26 +1,42 @@
 package pe.paradise.clinica.config;
 
+import static org.springframework.http.HttpMethod.*;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * TEMPORAL: la API queda abierta mientras se construye el CRUD.
- * La siguiente etapa agrega login con JWT y permisos por rol y por sede.
+ * Permisos por rol a nivel de URL. Los permisos por sede (la recepción solo ve sus sedes)
+ * y por dueño (el odontólogo solo ve sus citas) se revisan en los servicios con UsuarioActual.
  */
 @Configuration
 public class SeguridadConfig {
 
     @Bean
-    SecurityFilterChain filtros(HttpSecurity http) throws Exception {
+    SecurityFilterChain filtros(HttpSecurity http, JwtAuthenticationConverter conversor) throws Exception {
         return http
-                .csrf(csrf -> csrf.disable())   // API sin sesión ni cookies
+                .csrf(csrf -> csrf.disable())   // API sin cookies: el token va en la cabecera Authorization
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(conversor)))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(POST, "/api/auth/login").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health").permitAll()
+                        .requestMatchers("/api/usuarios/yo").authenticated()
+                        .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+                        .requestMatchers(GET, "/api/sedes/**", "/api/odontologos/**").authenticated()
+                        .requestMatchers("/api/sedes/**", "/api/odontologos/**").hasRole("ADMIN")
+                        .requestMatchers(GET, "/api/pacientes/**").hasAnyRole("ADMIN", "RECEPCION", "ODONTOLOGO")
+                        .requestMatchers("/api/pacientes/**").hasAnyRole("ADMIN", "RECEPCION")
+                        .requestMatchers(GET, "/api/citas/**").authenticated()
+                        .requestMatchers(PATCH, "/api/citas/*/estado").authenticated()   // el odontólogo marca sus citas
+                        .requestMatchers("/api/citas/**").hasAnyRole("ADMIN", "RECEPCION")
+                        .anyRequest().denyAll())
                 .build();
     }
 
