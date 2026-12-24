@@ -11,6 +11,8 @@ Java 21 · Spring Boot 4 · Spring Security (JWT) · Spring Data JPA · PostgreS
 ## Decisiones clave
 
 - **Sin citas duplicadas, garantizado por la base de datos.** Dos restricciones `EXCLUDE USING gist` sobre rangos de tiempo (`tstzrange`) impiden que un odontólogo o un consultorio tengan dos citas que se crucen, aunque dos personas reserven en el mismo instante. Un test lanza 8 reservas simultáneas y comprueba que solo una gana.
+- **Turnos y bloqueos.** Cada odontólogo tiene turnos semanales por sede y consultorio; la base de datos impide que se crucen (un tipo `timerange` propio con restricciones EXCLUDE). Una cita solo se acepta dentro del turno del odontólogo en esa sede y fuera de bloqueos (vacaciones de un odontólogo, o feriados para toda la clínica).
+- **Turnos libres.** `GET /api/odontologos/{id}/disponibilidad` recorre sus turnos del día cada 15 minutos y descarta lo pasado, sus citas en cualquier sede, las citas del consultorio y los bloqueos.
 - **Reservas simultáneas.** Con dos restricciones EXCLUDE en la misma tabla, dos reservas idénticas que llegan a la vez pueden bloquearse entre sí; PostgreSQL detecta el *deadlock* y cancela una. Solo pasa cuando las dos chocan, así que la API también lo responde como **409** ("Ese horario acaba de ser reservado por otra persona").
 - **Varias sedes.** El paciente es uno solo para toda la clínica; horarios, citas, presupuestos y pagos pertenecen a una sede, y la base de datos exige que el consultorio sea de la sede de la cita.
 - **Permisos por rol y por sede.** Login con JWT (HS256, 8 horas). El ADMIN ve todo; la recepción solo agenda y ve la agenda de sus sedes; el odontólogo solo ve sus propias citas y únicamente puede marcarlas como atendidas o no asistidas. Las sedes se leen de la base en cada petición, así un cambio del administrador rige sin pedir otro token.
@@ -29,6 +31,7 @@ Documentación interactiva en `/swagger-ui.html` con la app en marcha. Los error
 | Sedes y consultorios | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}`, `GET/POST /api/sedes/{id}/consultorios` |
 | Odontólogos | `GET/POST /api/odontologos` (crea también su usuario, contraseña con BCrypt) |
 | Pacientes | `GET /api/pacientes?q=` (paginado, por documento o nombre), `POST`, `GET/PUT/DELETE /api/pacientes/{id}` |
+| Horarios y bloqueos | `GET/POST /api/odontologos/{id}/horarios`, `DELETE /api/horarios/{id}`, `GET /api/odontologos/{id}/disponibilidad?sedeId=&fecha=&duracionMinutos=`, `GET /api/bloqueos?desde=&hasta=`, `POST /api/bloqueos`, `DELETE /api/bloqueos/{id}` |
 | Citas | `GET /api/citas?sedeId=&fecha=` (agenda del día), `POST /api/citas` (409 si el horario está ocupado), `PATCH /api/citas/{id}/horario`, `PATCH /api/citas/{id}/estado` |
 
 "Eliminar" desactiva el registro. Las citas solo pasan por estados permitidos (PROGRAMADA → CONFIRMADA → ATENDIDA, o CANCELADA / NO_ASISTIO, que son finales).

@@ -26,6 +26,10 @@ class SeguridadApiTest extends ApiTestBase {
                 {"email":"lucia@paradise.pe","password":"%s","nombres":"Lucía","apellidos":"Ramos","cop":"COP-1"}""".formatted(CLAVE), admin);
         odontologoMario = crear("/api/odontologos", """
                 {"email":"mario@paradise.pe","password":"%s","nombres":"Mario","apellidos":"Díaz","cop":"COP-2"}""".formatted(CLAVE), admin);
+        crear("/api/odontologos/" + odontologaLucia + "/horarios", """
+                {"sedeId":%d,"consultorioId":%d,"diaSemana":1,"horaInicio":"08:00","horaFin":"20:00"}""".formatted(miraflores, consultorioMiraflores), admin);
+        crear("/api/odontologos/" + odontologoMario + "/horarios", """
+                {"sedeId":%d,"consultorioId":%d,"diaSemana":1,"horaInicio":"08:00","horaFin":"20:00"}""".formatted(surco, consultorioSurco), admin);
         paciente = crear("/api/pacientes", """
                 {"tipoDoc":"DNI","numDoc":"45678912","nombres":"Ana","apellidos":"Pérez"}""", admin);
         crear("/api/usuarios", """

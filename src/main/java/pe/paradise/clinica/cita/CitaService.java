@@ -12,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pe.paradise.clinica.agenda.ReglasAgenda;
 import pe.paradise.clinica.cita.CitaDtos.*;
 import pe.paradise.clinica.comun.NoEncontradoException;
 import pe.paradise.clinica.comun.ReglaNegocioException;
@@ -29,16 +30,18 @@ public class CitaService {
     private final OdontologoService odontologos;
     private final SedeService sedes;
     private final UsuarioActual usuario;
+    private final ReglasAgenda reglas;
     private final Clock reloj;
     private final ZoneId zona;
 
     public CitaService(CitaRepository citas, PacienteService pacientes, OdontologoService odontologos, SedeService sedes,
-                       UsuarioActual usuario, Clock reloj, @Value("${app.zona-horaria}") String zona) {
+                       UsuarioActual usuario, ReglasAgenda reglas, Clock reloj, @Value("${app.zona-horaria}") String zona) {
         this.citas = citas;
         this.pacientes = pacientes;
         this.odontologos = odontologos;
         this.sedes = sedes;
         this.usuario = usuario;
+        this.reglas = reglas;
         this.reloj = reloj;
         this.zona = ZoneId.of(zona);
     }
@@ -49,6 +52,7 @@ public class CitaService {
         odontologos.buscar(r.odontologoId());
         sedes.consultorioActivoDeSede(r.consultorioId(), r.sedeId());
         OffsetDateTime inicio = enFuturo(r.inicio());
+        reglas.verificar(r.odontologoId(), r.sedeId(), inicio, inicio.plusMinutes(r.duracionMinutos()));
         // Si el horario choca, PostgreSQL rechaza el INSERT (EXCLUDE) y el manejador de errores responde 409
         long id = citas.insertar(r.pacienteId(), r.odontologoId(), r.sedeId(), r.consultorioId(),
                 inicio, inicio.plusMinutes(r.duracionMinutos()), r.motivo(), usuario.id());
@@ -60,6 +64,7 @@ public class CitaService {
         usuario.exigirSede(actual.sedeId());
         if (actual.estado().esFinal()) throw new ReglaNegocioException("No se puede reprogramar una cita " + actual.estado() + ".");
         OffsetDateTime inicio = enFuturo(r.inicio());
+        reglas.verificar(actual.odontologoId(), actual.sedeId(), inicio, inicio.plusMinutes(r.duracionMinutos()));
         citas.cambiarHorario(id, inicio, inicio.plusMinutes(r.duracionMinutos()));
         return obtener(id);
     }

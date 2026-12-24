@@ -23,6 +23,9 @@ class CitaApiTest extends ApiTestBase {
                 {"nombre":"Consultorio 1"}""", admin);
         odontologo = crear("/api/odontologos", """
                 {"email":"lucia@paradise.pe","password":"clave-segura-123","nombres":"Lucía","apellidos":"Ramos","cop":"COP-1001","especialidad":"Ortodoncia"}""", admin);
+        // turno de lunes 08:00–20:00 (2030-03-04 es lunes)
+        crear("/api/odontologos/" + odontologo + "/horarios", """
+                {"sedeId":%d,"consultorioId":%d,"diaSemana":1,"horaInicio":"08:00","horaFin":"20:00"}""".formatted(sede, consultorio), admin);
         paciente = crear("/api/pacientes", """
                 {"tipoDoc":"DNI","numDoc":"45678912","nombres":"Ana","apellidos":"Pérez","telefono":"987654321"}""", admin);
     }
