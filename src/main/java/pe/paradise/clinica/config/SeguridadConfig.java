@@ -36,6 +36,7 @@ public class SeguridadConfig {
                         .requestMatchers(GET, "/api/citas/**").authenticated()
                         .requestMatchers(PATCH, "/api/citas/*/estado").authenticated()   // el odontólogo marca sus citas
                         .requestMatchers("/api/citas/**").hasAnyRole("ADMIN", "RECEPCION")
+                        .requestMatchers("/api/presupuestos/**").hasAnyRole("ADMIN", "RECEPCION", "ODONTOLOGO")
                         .anyRequest().denyAll())
                 .build();
     }

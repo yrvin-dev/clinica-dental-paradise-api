@@ -20,9 +20,9 @@ APP_ADMIN_EMAIL=admin@paradise.local APP_ADMIN_PASSWORD=una-clave-larga ./mvnw s
 
 ## Arquitectura
 
-- **Paquetes por funcionalidad** en `pe.paradise.clinica`: `sede` (sedes y consultorios), `odontologo`, `paciente`, `tratamiento` (catálogo), `cita`, `agenda` (horarios, bloqueos, disponibilidad, `ReglasAgenda`), `auth` (login, usuarios, admin inicial), `comun` (errores, `UsuarioActual`) y `config` (seguridad, JWT, OpenAPI, reloj).
-- **El esquema lo manda Flyway** (`src/main/resources/db/migration`, `V1`…`V3`). Hibernate está en `ddl-auto=validate`. Nunca edites una migración ya subida: crea una nueva `V<n>__descripcion.sql`.
-- **JPA para entidades simples** (Sede, Consultorio, Odontologo, Paciente, Tratamiento). **`JdbcClient` con SQL directo** para citas, horarios, bloqueos, usuarios y disponibilidad, porque usan rangos (`tstzrange`, `timerange`) que JPA no maneja bien.
+- **Paquetes por funcionalidad** en `pe.paradise.clinica`: `sede` (sedes y consultorios), `odontologo`, `paciente`, `tratamiento` (catálogo), `presupuesto`, `cita`, `agenda` (horarios, bloqueos, disponibilidad, `ReglasAgenda`), `auth` (login, usuarios, admin inicial), `comun` (errores, `UsuarioActual`) y `config` (seguridad, JWT, OpenAPI, reloj).
+- **El esquema lo manda Flyway** (`src/main/resources/db/migration`, `V1`…`V4`). Hibernate está en `ddl-auto=validate`. Nunca edites una migración ya subida: crea una nueva `V<n>__descripcion.sql`.
+- **JPA para entidades simples** (Sede, Consultorio, Odontologo, Paciente, Tratamiento). **`JdbcClient` con SQL directo** para citas, horarios, bloqueos, usuarios y disponibilidad, porque usan rangos (`tstzrange`, `timerange`) que JPA no maneja bien, y para presupuestos, por sus totales calculados y el bloqueo de filas.
 - **Las reglas de no cruce las garantiza PostgreSQL** con restricciones `EXCLUDE USING gist`:
   - cita por odontólogo y por consultorio (V1)
   - turno semanal por odontólogo y por consultorio, con el tipo propio `timerange` (V3)
@@ -43,21 +43,22 @@ APP_ADMIN_EMAIL=admin@paradise.local APP_ADMIN_PASSWORD=una-clave-larga ./mvnw s
   Las sedes se leen de la base en cada petición, no del token.
 - **JWT HS256** firmado con `APP_JWT_SECRET`, de 32 o más bytes. Con `APP_ENTORNO=produccion`, la app no arranca si usa el secreto de desarrollo. El claim `rol` se convierte en `ROLE_<rol>`. El primer ADMIN se crea al arrancar con `APP_ADMIN_EMAIL` y `APP_ADMIN_PASSWORD` (`AdminInicial`). La migración V2 crea un usuario técnico inactivo `sistema@paradise.local` que ya no se usa; no lo borres, porque los tests lo conservan.
 - **Fechas:** se guardan como `timestamptz` y la API recibe hora local de la clínica (`LocalDateTime`, `app.zona-horaria=America/Lima`). Responde con `OffsetDateTime` en -05:00. Usa el bean `Clock` para "ahora".
-- **Nada se borra físicamente** (columna `activo` o estado `CANCELADA`), salvo horarios y bloqueos, que son configuración.
+- **Nada se borra físicamente** (columna `activo` o estado `CANCELADA`), salvo horarios y bloqueos, que son configuración, y los ítems de un presupuesto en BORRADOR.
 - **Una cita** debe caer dentro de un turno del odontólogo en esa sede y fuera de bloqueos (`ReglasAgenda`). Los estados siguen `EstadoCita.puedePasarA`.
+- **Un presupuesto** copia el precio del catálogo en cada ítem, y su total se calcula. El odontólogo debe tener un turno en la sede. Todo cambio bloquea antes la fila (`PresupuestoRepository.bloquear`, `FOR UPDATE`) y revisa el estado ya bloqueado. La pieza FDI se valida en `@PiezaFdi` y en la restricción de V4: cambia las dos juntas.
 
 ## Tests
 
 - **`EsquemaCitasTest`:** restricciones de la base con SQL directo.
 - **`ApiTestBase`:** base de los tests de API: MockMvc, login real y helpers `get`, `post`, `put`, `patch`, `delete` y `crear` con token.
-- **`CitaApiTest`, `SeguridadApiTest`, `AgendaApiTest` y `TratamientoApiTest`:** heredan de `ApiTestBase`.
+- **`CitaApiTest`, `SeguridadApiTest`, `AgendaApiTest`, `TratamientoApiTest` y `PresupuestoApiTest`:** heredan de `ApiTestBase`.
 - **Limpieza:** cada test limpia con `LimpiezaBd.limpiar(jdbc)`.
 - **Fechas de prueba:** usan el lunes `2030-03-04` y necesitan un turno de lunes para el odontólogo.
 - **Peticiones con tildes:** en MockMvc escribe la URL con la tilde tal cual (`?q=pérez`). No la codifiques a mano, porque se codifica dos veces.
 
 ## Pendientes (roadmap)
 
-1. Presupuestos y pagos (el catálogo de tratamientos ya está): ítems por pieza dental FDI, abonos y saldo calculado (nunca guardado).
+1. Pagos (el catálogo y los presupuestos ya están): abonos sobre presupuestos aceptados, anulación con motivo y saldo calculado (nunca guardado).
 2. Cifrado AES-256-GCM de alergias, antecedentes y notas clínicas, con auditoría de lecturas.
 3. Recordatorios de cita con `@Scheduled`, usando la tabla `recordatorio`.
 4. Límite de intentos de login, y revocar los tokens de usuarios desactivados.
