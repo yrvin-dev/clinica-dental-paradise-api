@@ -59,6 +59,10 @@ abstract class ApiTestBase {
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    ResultActions delete(String url, String token) throws Exception {
+        return mvc.perform(conToken(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(url), token));
+    }
+
     long crear(String url, String json, String token) throws Exception {
         return id(post(url, json, token).andExpect(status().isCreated()));
     }

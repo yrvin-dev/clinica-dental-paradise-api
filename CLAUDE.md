@@ -20,9 +20,9 @@ APP_ADMIN_EMAIL=admin@paradise.local APP_ADMIN_PASSWORD=una-clave-larga ./mvnw s
 
 ## Arquitectura
 
-- **Paquetes por funcionalidad** en `pe.paradise.clinica`: `sede` (sedes y consultorios), `odontologo`, `paciente`, `cita`, `agenda` (horarios, bloqueos, disponibilidad, `ReglasAgenda`), `auth` (login, usuarios, admin inicial), `comun` (errores, `UsuarioActual`) y `config` (seguridad, JWT, OpenAPI, reloj).
+- **Paquetes por funcionalidad** en `pe.paradise.clinica`: `sede` (sedes y consultorios), `odontologo`, `paciente`, `tratamiento` (catálogo), `cita`, `agenda` (horarios, bloqueos, disponibilidad, `ReglasAgenda`), `auth` (login, usuarios, admin inicial), `comun` (errores, `UsuarioActual`) y `config` (seguridad, JWT, OpenAPI, reloj).
 - **El esquema lo manda Flyway** (`src/main/resources/db/migration`, `V1`…`V3`). Hibernate está en `ddl-auto=validate`. Nunca edites una migración ya subida: crea una nueva `V<n>__descripcion.sql`.
-- **JPA para entidades simples** (Sede, Consultorio, Odontologo, Paciente). **`JdbcClient` con SQL directo** para citas, horarios, bloqueos, usuarios y disponibilidad, porque usan rangos (`tstzrange`, `timerange`) que JPA no maneja bien.
+- **JPA para entidades simples** (Sede, Consultorio, Odontologo, Paciente, Tratamiento). **`JdbcClient` con SQL directo** para citas, horarios, bloqueos, usuarios y disponibilidad, porque usan rangos (`tstzrange`, `timerange`) que JPA no maneja bien.
 - **Las reglas de no cruce las garantiza PostgreSQL** con restricciones `EXCLUDE USING gist`:
   - cita por odontólogo y por consultorio (V1)
   - turno semanal por odontólogo y por consultorio, con el tipo propio `timerange` (V3)
@@ -49,15 +49,15 @@ APP_ADMIN_EMAIL=admin@paradise.local APP_ADMIN_PASSWORD=una-clave-larga ./mvnw s
 ## Tests
 
 - **`EsquemaCitasTest`:** restricciones de la base con SQL directo.
-- **`ApiTestBase`:** base de los tests de API: MockMvc, login real y helpers `get`, `post`, `put`, `patch` y `crear` con token.
-- **`CitaApiTest`, `SeguridadApiTest` y `AgendaApiTest`:** heredan de `ApiTestBase`.
+- **`ApiTestBase`:** base de los tests de API: MockMvc, login real y helpers `get`, `post`, `put`, `patch`, `delete` y `crear` con token.
+- **`CitaApiTest`, `SeguridadApiTest`, `AgendaApiTest` y `TratamientoApiTest`:** heredan de `ApiTestBase`.
 - **Limpieza:** cada test limpia con `LimpiezaBd.limpiar(jdbc)`.
 - **Fechas de prueba:** usan el lunes `2030-03-04` y necesitan un turno de lunes para el odontólogo.
 - **Peticiones con tildes:** en MockMvc escribe la URL con la tilde tal cual (`?q=pérez`). No la codifiques a mano, porque se codifica dos veces.
 
 ## Pendientes (roadmap)
 
-1. Presupuestos y pagos: ítems por pieza dental FDI, abonos y saldo calculado (nunca guardado).
+1. Presupuestos y pagos (el catálogo de tratamientos ya está): ítems por pieza dental FDI, abonos y saldo calculado (nunca guardado).
 2. Cifrado AES-256-GCM de alergias, antecedentes y notas clínicas, con auditoría de lecturas.
 3. Recordatorios de cita con `@Scheduled`, usando la tabla `recordatorio`.
 4. Límite de intentos de login, y revocar los tokens de usuarios desactivados.

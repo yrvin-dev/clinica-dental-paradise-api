@@ -31,6 +31,7 @@ Documentación interactiva en `/swagger-ui.html` con la app en marcha. Los error
 | Sedes y consultorios | `GET/POST /api/sedes`, `GET/PUT/DELETE /api/sedes/{id}`, `GET/POST /api/sedes/{id}/consultorios` |
 | Odontólogos | `GET/POST /api/odontologos` (crea también su usuario, contraseña con BCrypt) |
 | Pacientes | `GET /api/pacientes?q=` (paginado, por documento o nombre), `POST`, `GET/PUT/DELETE /api/pacientes/{id}` |
+| Catálogo de tratamientos | `GET /api/tratamientos`, `GET /api/tratamientos/{id}`; `POST`, `PUT` y `DELETE` solo ADMIN |
 | Horarios y bloqueos | `GET/POST /api/odontologos/{id}/horarios`, `DELETE /api/horarios/{id}`, `GET /api/odontologos/{id}/disponibilidad?sedeId=&fecha=&duracionMinutos=`, `GET /api/bloqueos?desde=&hasta=`, `POST /api/bloqueos`, `DELETE /api/bloqueos/{id}` |
 | Citas | `GET /api/citas?sedeId=&fecha=` (agenda del día), `POST /api/citas` (409 si el horario está ocupado), `PATCH /api/citas/{id}/horario`, `PATCH /api/citas/{id}/estado` |
 

@@ -28,6 +28,7 @@ public class ManejadorErrores {
             Map.entry("consultorio_sede_id_nombre_key", "Esa sede ya tiene un consultorio con ese nombre."),
             Map.entry("usuario_email_key", "Ya existe un usuario con ese correo."),
             Map.entry("odontologo_cop_key", "Ya existe un odontólogo con ese número COP."),
+            Map.entry("tratamiento_catalogo_nombre_key", "Ya existe un tratamiento con ese nombre (puede estar desactivado)."),
             Map.entry("cita_consultorio_id_sede_id_fkey", "El consultorio no pertenece a la sede indicada."),
             Map.entry("usuario_sede_sede_id_fkey", "Alguna de las sedes indicadas no existe."),
             Map.entry("horario_odontologo_sin_cruce", "El odontólogo ya tiene un turno que se cruza ese día."),
